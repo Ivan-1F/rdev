@@ -80,7 +80,9 @@ pub unsafe fn convert(
                 let flags = CGEvent::flags(Some(cg_event.as_ref()));
                 let key = key_from_code(code);
 
-                // Determine if this is a press or release based on flag changes
+                // Determine if this is a press or release based on flag changes.
+                // Fn/Globe is exposed as a modifier flag, not as a regular key
+                // down/up event.
                 let mut global_flags = LAST_FLAGS.lock().unwrap();
                 if flags.contains(CGEventFlags::MaskShift)
                     && !global_flags.contains(CGEventFlags::MaskShift)
@@ -122,6 +124,16 @@ pub unsafe fn convert(
                 {
                     *global_flags = flags;
                     Some(EventType::KeyRelease(key))
+                } else if flags.contains(CGEventFlags::MaskSecondaryFn)
+                    && !global_flags.contains(CGEventFlags::MaskSecondaryFn)
+                {
+                    *global_flags = flags;
+                    Some(EventType::KeyPress(crate::rdev::Key::Function))
+                } else if !flags.contains(CGEventFlags::MaskSecondaryFn)
+                    && global_flags.contains(CGEventFlags::MaskSecondaryFn)
+                {
+                    *global_flags = flags;
+                    Some(EventType::KeyRelease(crate::rdev::Key::Function))
                 } else {
                     None
                 }
